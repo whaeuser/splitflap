@@ -404,11 +404,11 @@ class SplitFlapDisplay {
         const year = now.getFullYear();
         const dateStr = `${day}.${month}.${year}`;
 
-        // Format time as HH:MM:SS
+        // Format time as HH:MM — no seconds: a 24/7 display flipping every
+        // second wears out the browser (constant animation + audio load)
         const hours = String(now.getHours()).padStart(2, '0');
         const minutes = String(now.getMinutes()).padStart(2, '0');
-        const seconds = String(now.getSeconds()).padStart(2, '0');
-        const timeStr = `${hours}:${minutes}:${seconds}`;
+        const timeStr = `${hours}:${minutes}`;
 
         // Create top line with date left, time right
         const padding = 16 - dateStr.length - timeStr.length;

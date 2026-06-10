@@ -145,7 +145,9 @@ manager = ConnectionManager()
 # Application state
 class AppState:
     def __init__(self):
-        self.command_queue = deque()
+        # Bounded: WebSocket clients never drain the queue, and a frozen
+        # browser must not come back to hours of stale replayed commands
+        self.command_queue = deque(maxlen=50)
         self.current_display = ["", "", "", "", "", ""]
         self.datetime_mode = False
         self.server_started = time.time()
@@ -157,6 +159,12 @@ class AppState:
         self.poll_count += 1
 
     def add_command(self, command: dict):
+        # Coalesce display updates: only the latest setDisplay matters
+        if command.get("action") == "setDisplay":
+            self.command_queue = deque(
+                (c for c in self.command_queue if c.get("action") != "setDisplay"),
+                maxlen=self.command_queue.maxlen
+            )
         self.command_queue.append(command)
 
     def get_command(self) -> dict:
@@ -499,10 +507,11 @@ async def poll_commands():
 
 @app.get("/api/health")
 async def health():
-    """Liveness/health endpoint — shows when the browser last polled.
+    """Liveness/health endpoint — shows when the browser was last active.
 
-    last_poll_seconds_ago > 5 typically means the browser is frozen,
-    crashed, or disconnected.
+    Activity is either a /api/commands poll (legacy frontend) or a
+    WebSocket heartbeat ping (v2 frontend). last_poll_seconds_ago > 5
+    typically means the browser is frozen, crashed, or disconnected.
     """
     now = time.time()
     last_poll_ago = (now - app_state.last_poll) if app_state.last_poll else None
@@ -638,7 +647,11 @@ async def websocket_endpoint(websocket: WebSocket):
             data = await websocket.receive_json()
             action = data.get("action")
 
-            if action == "setDisplay":
+            if action == "ping":
+                # Heartbeat from the browser — feeds /api/health liveness
+                app_state.record_poll()
+
+            elif action == "setDisplay":
                 lines = []
                 colors = []
                 for i in range(1, 7):

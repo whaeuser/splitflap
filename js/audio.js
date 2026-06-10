@@ -6,7 +6,10 @@
 class AudioSystem {
     constructor() {
         this.audioContext = null;
-        this.soundEnabled = true;
+        // Sound is opt-in (via /api/sound or toggle): kiosk setups have no
+        // user gesture, so autoplay policy keeps the context suspended forever
+        this.soundEnabled = false;
+        this.resumePending = false;
     }
 
     /**
@@ -55,13 +58,17 @@ class AudioSystem {
         }
 
         if (this.audioContext.state === 'suspended') {
-            console.log('Audio context suspended, trying to resume...');
-            this.audioContext.resume().then(() => {
-                console.log('Audio context resumed');
-                this.playActualSound();
-            }).catch(e => {
-                console.log('Failed to resume audio context:', e);
-            });
+            // Only one resume attempt at a time: while autoplay is blocked the
+            // promise never settles, and one pending promise per flip step
+            // accumulates into an unbounded leak on a 24/7 display
+            if (!this.resumePending) {
+                this.resumePending = true;
+                this.audioContext.resume().then(() => {
+                    this.resumePending = false;
+                }).catch(() => {
+                    this.resumePending = false;
+                });
+            }
             return;
         }
 
@@ -168,6 +175,17 @@ class AudioSystem {
 
             motor.start(now);
             motor.stop(now + 0.12);
+
+            // Disconnect all nodes after playback to prevent memory leaks
+            motor.onended = () => {
+                const nodes = [
+                    impact, impactGain, impactFilter,
+                    resonance, resonanceGain, resonanceFilter,
+                    noise, noiseGain, noiseFilter,
+                    motor, motorGain, motorFilter
+                ];
+                nodes.forEach(node => { try { node.disconnect(); } catch (e) {} });
+            };
 
         } catch (e) {
             console.log('Sound generation failed:', e);

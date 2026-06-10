@@ -372,6 +372,7 @@
         let isAnimating = false;
         let soundEnabled = false;
         let audioContext = null;
+        let audioResumePending = false;
         let datetimeMode = false;
         let datetimeInterval = null;
 
@@ -456,13 +457,17 @@
             }
 
             if (audioContext.state === 'suspended') {
-                console.log('Audio context suspended, trying to resume...');
-                audioContext.resume().then(() => {
-                    console.log('Audio context resumed, playing sound');
-                    playActualSound(charPosition, linePosition);
-                }).catch(e => {
-                    console.log('Failed to resume audio context:', e);
-                });
+                // Only one resume attempt at a time: while autoplay is blocked
+                // the promise never settles, and one pending promise per flip
+                // step accumulates into an unbounded leak on a 24/7 display
+                if (!audioResumePending) {
+                    audioResumePending = true;
+                    audioContext.resume().then(() => {
+                        audioResumePending = false;
+                    }).catch(() => {
+                        audioResumePending = false;
+                    });
+                }
                 return;
             }
 

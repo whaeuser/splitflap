@@ -84,6 +84,20 @@ function showWelcomeSequence() {
 }
 
 /**
+ * Reload the page once a day (default 04:00) as a safety net against
+ * slow leaks in a 24/7 kiosk session (browser, GPU driver, extensions)
+ */
+function scheduleNightlyReload(hour = 4) {
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(hour, 0, 0, 0);
+    if (next <= now) {
+        next.setDate(next.getDate() + 1);
+    }
+    setTimeout(() => location.reload(), next.getTime() - now.getTime());
+}
+
+/**
  * Initialize the application
  */
 function init() {
@@ -120,6 +134,9 @@ function init() {
 
     // Show welcome sequence
     showWelcomeSequence();
+
+    // Daily reload as safety net for 24/7 operation
+    scheduleNightlyReload();
 
     console.log('🚀 Split-Flap Display v2.1 ready!');
     console.log('   ✓ Animation Queue');

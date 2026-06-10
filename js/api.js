@@ -11,11 +11,13 @@ class API {
     constructor() {
         this.pollingInterval = 500; // ms
         this.pollingActive = false;
+        this.pollErrorCount = 0;
         this.websocket = null;
         this.reconnectAttempts = 0;
         this.maxReconnectAttempts = 5;
         this.reconnectDelay = 2000; // ms
         this.useWebSocket = true; // Try WebSocket first
+        this.heartbeatInterval = null;
     }
 
     /**
@@ -82,7 +84,9 @@ class API {
     connectToServer() {
         if (this.useWebSocket) {
             this.connectWebSocket();
-        } else {
+        } else if (!this.pollingActive) {
+            // Guard: onerror and onclose both fall back here — without the
+            // check a single WebSocket failure spawns two parallel poll loops
             this.pollingActive = true;
             this.pollCommands();
         }
@@ -103,6 +107,7 @@ class API {
             this.websocket.onopen = () => {
                 console.log('✓ WebSocket connected');
                 this.reconnectAttempts = 0;
+                this.startHeartbeat();
             };
 
             this.websocket.onmessage = (event) => {
@@ -118,6 +123,7 @@ class API {
 
             this.websocket.onclose = () => {
                 console.log('WebSocket closed');
+                this.stopHeartbeat();
                 if (this.useWebSocket && this.reconnectAttempts < this.maxReconnectAttempts) {
                     this.reconnectAttempts++;
                     console.log(`Reconnecting... (attempt ${this.reconnectAttempts})`);
@@ -132,6 +138,26 @@ class API {
             console.log('WebSocket not supported, using polling');
             this.useWebSocket = false;
             this.connectToServer();
+        }
+    }
+
+    /**
+     * Heartbeat over WebSocket so the server's /api/health can tell a live
+     * browser from a frozen one (a frozen tab keeps the TCP connection open)
+     */
+    startHeartbeat() {
+        this.stopHeartbeat();
+        this.heartbeatInterval = setInterval(() => {
+            if (this.websocket && this.websocket.readyState === WebSocket.OPEN) {
+                this.websocket.send(JSON.stringify({ action: 'ping' }));
+            }
+        }, 2000);
+    }
+
+    stopHeartbeat() {
+        if (this.heartbeatInterval) {
+            clearInterval(this.heartbeatInterval);
+            this.heartbeatInterval = null;
         }
     }
 
@@ -158,6 +184,9 @@ class API {
             } else {
                 display.stopDateTimeMode();
             }
+        } else if (data.action === 'setSound') {
+            console.log('Received setSound command:', data.enabled);
+            audioSystem.setEnabled(data.enabled);
         } else if (data.action === 'state') {
             console.log('Received state:', data.data);
             // Could sync state here if needed
@@ -173,14 +202,19 @@ class API {
         fetch('/api/commands')
             .then(response => response.json())
             .then(data => {
+                this.pollErrorCount = 0;
                 this.handleCommand(data);
             })
             .catch(error => {
-                // Silently fail if server is not available
+                // Server unavailable — back off instead of hammering
+                this.pollErrorCount++;
             })
             .finally(() => {
-                // Continue polling
-                setTimeout(() => this.pollCommands(), this.pollingInterval);
+                // Exponential backoff on errors: 500ms → 1s → 2s → … max 30s
+                const delay = this.pollErrorCount > 0
+                    ? Math.min(this.pollingInterval * Math.pow(2, this.pollErrorCount - 1), 30000)
+                    : this.pollingInterval;
+                setTimeout(() => this.pollCommands(), delay);
             });
     }
 
