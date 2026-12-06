@@ -13,6 +13,9 @@ WorkingDirectory=/home/pi/splitflap
 # Use absolute path to Python from venv
 ExecStart=/home/pi/splitflap/venv/bin/python3 /home/pi/splitflap/server.py 8001
 
+# Unbuffered stdout, so journal timestamps match when output happened
+Environment="PYTHONUNBUFFERED=1"
+
 # Environment variables (optional)
 # Uncomment and configure as needed
 #Environment="MQTT_BROKER=localhost"

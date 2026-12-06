@@ -84,6 +84,12 @@ or `/api/commands` poll); > 5 s without one means the kiosk browser is frozen or
 
 ## Deployment
 
+Production is the Pi reachable as `ssh pi5` (repo in `~/Entwicklung/splitflap`, systemd
+service `splitflap`). Deploy with `./deploy.sh`: pushes `main`, pulls on the Pi, restarts the
+service and waits until `/api/status` → `build.commit` equals the local commit and the kiosk
+browser is connected again. `build` (commit, date, dirty, started_at) is read once at server
+start, so it always reflects the code the running process loaded.
+
 - `autostart/raspberry-pi/`: systemd unit for the server + `start-kiosk.sh` (Firefox kiosk on `/`)
 - `autostart/macos/`: launchd plist
 - `Dockerfile` / `docker-compose.yml`
