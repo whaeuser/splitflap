@@ -489,7 +489,15 @@
 
                     // Update server status
                     document.getElementById('status').className = 'status-indicator status-online';
-                    document.getElementById('statusText').textContent = 'Verbunden (v' + data.version + ')';
+                    const b = data.build || {};
+                    let versionText = 'v' + data.version;
+                    if (b.commit) {
+                        const date = b.commit_date ? new Date(b.commit_date).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+                        versionText += ' · ' + b.commit + (b.dirty ? '+lokal geändert' : '') + (date ? ' vom ' + date : '');
+                    }
+                    const statusText = document.getElementById('statusText');
+                    statusText.textContent = 'Verbunden (' + versionText + ')';
+                    statusText.title = [b.commit_subject, b.started_at ? 'Server gestartet: ' + new Date(b.started_at).toLocaleString('de-DE') : ''].filter(Boolean).join('\n');
 
                     // Update MQTT status
                     if (data.mqtt_enabled) {

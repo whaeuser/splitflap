@@ -20,6 +20,7 @@ import uvicorn
 from collections import deque
 import time
 import json
+import subprocess
 
 # MQTT support (optional)
 try:
@@ -66,6 +67,34 @@ class DateTimeMode(BaseModel):
 class SoundMode(BaseModel):
     enable: bool = True
 
+def read_build_info() -> dict:
+    """Git commit of the code this process loaded, read once at startup.
+
+    Deliberately not re-read per request: after a `git pull` without a
+    restart, /api/status keeps showing the old commit — which is exactly
+    what is running.
+    """
+    repo = os.path.dirname(os.path.abspath(__file__))
+
+    def git(*args):
+        try:
+            out = subprocess.run(["git", *args], cwd=repo, capture_output=True,
+                                 text=True, timeout=5)
+            return out.stdout.strip() if out.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    status = git("status", "--porcelain", "--untracked-files=no")
+    return {
+        "commit": git("rev-parse", "--short", "HEAD"),
+        "commit_date": git("log", "-1", "--format=%cI"),
+        "commit_subject": git("log", "-1", "--format=%s"),
+        "dirty": bool(status) if status is not None else None,
+        "started_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+
+BUILD_INFO = read_build_info()
+
 class StatusResponse(BaseModel):
     status: str
     display: str
@@ -76,6 +105,7 @@ class StatusResponse(BaseModel):
     mqtt_connected: bool = False
     mqtt_broker: Optional[str] = None
     mqtt_topic_prefix: Optional[str] = None
+    build: dict = {}
 
 class SuccessResponse(BaseModel):
     status: str = "success"
@@ -493,7 +523,8 @@ async def get_status():
         mqtt_enabled=mqtt_manager.enabled,
         mqtt_connected=mqtt_manager.connected,
         mqtt_broker=f"{MQTT_BROKER}:{MQTT_PORT}" if mqtt_manager.enabled else None,
-        mqtt_topic_prefix=MQTT_TOPIC_PREFIX if mqtt_manager.enabled else None
+        mqtt_topic_prefix=MQTT_TOPIC_PREFIX if mqtt_manager.enabled else None,
+        build=BUILD_INFO
     )
 
 @app.get("/api/display", response_model=DisplayState)
