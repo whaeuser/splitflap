@@ -70,7 +70,7 @@ docker run -p 8001:8001 splitflap
 - **API Docs:** `http://localhost:8001/docs` - Interactive Swagger UI documentation
 
 > **Legacy v1 server (reference only):** the original `simple_server.py` / `start_server.sh`
-> is kept for reference. See [Legacy v1 Server](#-legacy-v1-server-reference) at the bottom of this file.
+> lives in `legacy/`. See [Legacy v1 Server](#-legacy-v1-server-reference) at the bottom of this file.
 
 ## 📡 API Documentation
 
@@ -428,12 +428,19 @@ mosquitto_sub -t "splitflap/status" -v
 ```bash
 SPLITFLAP_API_KEY=your-secret-key
 ```
-Then include it in requests:
+When set, it is required for all **write** operations (`POST /api/display`,
+`/api/clear`, `/api/demo`, `/api/datetime`, `/api/sound`). Read endpoints
+(`/api/status`, `GET /api/display`, `/api/commands`, `/api/health`) stay open
+so the display browser works without a key.
 ```bash
-curl -H "X-API-Key: your-secret-key" http://localhost:8001/api/status
+curl -X POST -H "X-API-Key: your-secret-key" -H "Content-Type: application/json" \
+  -d '{"line1":"HELLO"}' http://localhost:8001/api/display
 ```
+- **WebSocket** write actions need the key as query parameter: `ws://host:8001/ws?key=your-secret-key`
+- **Admin UI**: open once as `/admin?key=your-secret-key` – the key is remembered in localStorage
+- **MQTT** is not covered by the key – secure it at the broker
 
-**Rate Limiting** – default 100 requests / 60s per IP, configurable via
+**Rate Limiting** – default 100 requests / 60s per IP on write endpoints, configurable via
 `RATE_LIMIT_REQUESTS` and `RATE_LIMIT_WINDOW` in `.env`.
 
 ### 📨 PostMessage API (iframe)
@@ -482,9 +489,9 @@ The display automatically scales to fit different screen sizes:
 ## 🏗️ Architecture
 
 - **Frontend (v2)**: Modular HTML/CSS/JavaScript (ES6 modules) in `index.html` + `css/` + `js/`
-- **Frontend (legacy)**: Single-file `flipboard.html` (still served, fully functional)
+- **Frontend (legacy)**: Single-file `legacy/flipboard.html` (still served at `/flipboard`)
 - **Backend (v2)**: FastAPI / async Python with WebSocket and MQTT support (`server.py`)
-- **Backend (legacy)**: Threaded Python HTTP server (`simple_server.py`) – reference only
+- **Backend (legacy)**: Threaded Python HTTP server (`legacy/simple_server.py`) – reference only
 - **Communication**: WebSocket (preferred) with automatic polling fallback (500ms)
 - **Audio**: Web Audio API with multi-oscillator synthesis (opt-in via `/api/sound`)
 - **Animations**: CSS 3D transforms with perspective
@@ -494,7 +501,6 @@ The display automatically scales to fit different screen sizes:
 ```
 splitflap/
 ├── README.md              # This file
-├── README_V2.md           # Detailed v2 release notes
 ├── CLAUDE.md              # Development documentation
 ├── MQTT.md                # MQTT integration guide
 ├── AUTOSTART.md           # Autostart / boot setup
@@ -512,9 +518,8 @@ splitflap/
 ├── docker-compose.yml     # Docker Compose
 ├── .env.example           # Environment config template
 │
-├── flipboard.html         # Legacy single-file frontend (v1, reference)
-├── simple_server.py       # Legacy HTTP server (v1, reference)
-└── start_server.sh        # Legacy start script (v1, reference)
+└── legacy/                # v1 reference: flipboard.html, simple_server.py,
+                           # start_server.sh, old tests, v1→v2 migration docs
 ```
 
 ## 🚀 Use Cases
@@ -535,7 +540,7 @@ splitflap/
 3. Test with the included demo sequences
 4. Update this README with new API endpoints
 
-> Note: `flipboard.html` and `simple_server.py` are kept as the v1 reference
+> Note: everything in `legacy/` is kept as the v1 reference
 > implementation and should generally **not** be modified for new features.
 
 ### Custom Animations
@@ -571,14 +576,14 @@ New work should target the v2 server (`server.py`) described above.
 
 ```bash
 # Legacy start script (v1)
-./start_server.sh
+./legacy/start_server.sh
 
 # Or directly
-python3 simple_server.py 8001
+cd legacy && python3 simple_server.py 8001
 ```
 
-- Backend: `simple_server.py` – threaded Python HTTP server (no FastAPI, no WebSocket, no MQTT)
-- Frontend: `flipboard.html` – single-file HTML application
+- Backend: `legacy/simple_server.py` – threaded Python HTTP server (no FastAPI, no WebSocket, no MQTT)
+- Frontend: `legacy/flipboard.html` – single-file HTML application
 - The legacy REST endpoints (`/api/status`, `POST /api/display`, `/api/clear`,
   `/api/demo`, `/api/datetime`) behave the same in v2, so existing v1 clients
   keep working against the v2 server unchanged.

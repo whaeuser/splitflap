@@ -417,7 +417,7 @@ htop
 - [launchd.info](https://www.launchd.info/) - macOS launchd documentation
 - [systemd documentation](https://www.freedesktop.org/software/systemd/man/) - Linux systemd
 - [MQTT.md](MQTT.md) - MQTT integration guide
-- [README_V2.md](README_V2.md) - General documentation
+- [README.md](README.md) - General documentation
 
 ---
 

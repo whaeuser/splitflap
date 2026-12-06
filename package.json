@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "python3 server.py",
-    "start-legacy": "python3 simple_server.py",
+    "start-legacy": "cd legacy && python3 simple_server.py",
     "dev": "python3 server.py 8001",
     "lint": "eslint js/**/*.js",
     "format": "prettier --write js/**/*.js css/**/*.css",
