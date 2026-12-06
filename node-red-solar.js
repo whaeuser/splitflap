@@ -3,7 +3,7 @@ function formatLine(fixText, variable) {
     const maxLength = 16;
     const varStr = String(variable);
     const totalLength = fixText.length + varStr.length;
-    
+
     if (totalLength <= maxLength) {
         const spaces = maxLength - totalLength;
         return fixText + " ".repeat(spaces) + varStr;
@@ -47,9 +47,9 @@ function formatWattInt(value) {
 // Funktion zum Formatieren von Prozent-Werten
 function formatPercent(value) {
     const numValue = Number(value);
-    
+
     if (isNaN(numValue)) return "0%";
-    
+
     const clampedValue = Math.max(0, Math.min(100, numValue));
     return Math.round(clampedValue) + "%";
 }
@@ -57,12 +57,12 @@ function formatPercent(value) {
 // Funktion zum Formatieren von Euro zu Cent (ohne Nachkommastellen)
 function formatCent(value) {
     const numValue = Number(value);
-    
+
     if (isNaN(numValue)) return "0 cent";
-    
+
     // Euro in Cent umrechnen (Euro * 100) und runden
     const centValue = Math.round(numValue * 100);
-    
+
     return centValue + " cent";
 }
 
@@ -119,17 +119,41 @@ if (mode === 'm' || mode === 'manuell') {
 }
 
 // Lese die globalen Variablen
-const netz = global.get("splitNetz") || 0;
-const solar = global.get("splitSolar") || 0;
-const bat1 = global.get("splitBat1") || 0;
-const bat2 = global.get("splitBat2") || 0;
-const carSoc = global.get("splitCarSoc") || 0;
-const bat1and2 = global.get("splitBat1and2") || 0;
-const tarifGrid = global.get("splitTarifGrid") || 0;
+// Robust gegen HA-Aussetzer: Liefert ein Sensor "unavailable"/"unknown" (etwa
+// wenn die Kostal-Session kurz abreisst), wird der letzte gueltige Wert
+// weiterverwendet statt 0 anzuzeigen. Nach STALE_MAX_MS ohne frischen Wert
+// faellt die Anzeige auf 0 zurueck, damit ein echter Dauerausfall sichtbar wird.
+const STALE_MAX_MS = 10 * 60 * 1000;
+
+function readNum(key) {
+    const raw = global.get(key);
+    const num = Number(raw);
+    const valid = raw !== null && raw !== undefined && raw !== "" && !isNaN(num);
+
+    if (valid) {
+        global.set(key + "_lastGood", { v: num, t: Date.now() });
+        return num;
+    }
+
+    const cached = global.get(key + "_lastGood");
+    if (cached && (Date.now() - cached.t) < STALE_MAX_MS) {
+        return cached.v;
+    }
+    return 0;
+}
+
+const netz = readNum("splitNetz");
+const solar = readNum("splitSolar");
+const bat1 = readNum("splitBat1");
+const bat2 = readNum("splitBat2");
+const carSoc = readNum("splitCarSoc");
+const bat1and2 = readNum("splitBat1and2");
+const tarifGrid = readNum("splitTarifGrid");
+const chargePower = readNum("splitChargePower");
+const consumption = readNum("splitConsumtion");
+
 const splitConnected = global.get("splitConnected") || false;
 const splitCharging = global.get("splitCharging") || false;
-const chargePower = global.get("splitChargePower") || 0;
-const consumption = global.get("splitConsumtion") || 0;
 
 // Formatiere die Werte
 const netzFormatted = formatWatt(netz);
@@ -164,8 +188,7 @@ if (splitCharging) {
 }
 
 // StundenPlanStart am rechten Rand anzeigen:
-// Anzeigen, wenn der nächste relevante Tag (heute morgens / morgen abends) Mo-Fr ist.
-// Fenster: abends ab 19:30 oder morgens vor 10:00.
+  // Nur Mo-Fr, zwischen 19:30 und 10:00 (über Mitternacht)
 const stundenPlanStart = global.get("splitStundenPlanStart");
 if (stundenPlanStart !== null && stundenPlanStart !== undefined && stundenPlanStart !== "") {
     const now = new Date();
@@ -174,7 +197,8 @@ if (stundenPlanStart !== null && stundenPlanStart !== undefined && stundenPlanSt
     const isEvening = minutes >= (19 * 60 + 30);
     const isMorning = minutes < (10 * 60);
 
-    // Abends -> Ziel ist morgen, morgens -> Ziel ist heute
+    // Welcher Tag ist der "Ziel-Schultag"?
+    // Abends -> morgen, morgens -> heute
     const targetDay = isEvening ? (day + 1) % 7 : day;
     const targetIsSchoolDay = targetDay >= 1 && targetDay <= 5;
 
