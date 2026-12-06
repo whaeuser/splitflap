@@ -164,16 +164,21 @@ if (splitCharging) {
 }
 
 // StundenPlanStart am rechten Rand anzeigen:
-// Nur Mo-Fr, zwischen 19:30 und 10:00 (über Mitternacht)
+// Anzeigen, wenn der nächste relevante Tag (heute morgens / morgen abends) Mo-Fr ist.
+// Fenster: abends ab 19:30 oder morgens vor 10:00.
 const stundenPlanStart = global.get("splitStundenPlanStart");
 if (stundenPlanStart !== null && stundenPlanStart !== undefined && stundenPlanStart !== "") {
     const now = new Date();
     const day = now.getDay(); // 0=So, 1-5=Mo-Fr, 6=Sa
     const minutes = now.getHours() * 60 + now.getMinutes();
-    const isWeekday = day >= 1 && day <= 5;
-    const isNightTime = minutes >= (19 * 60 + 30) || minutes < (10 * 60);
+    const isEvening = minutes >= (19 * 60 + 30);
+    const isMorning = minutes < (10 * 60);
 
-    if (isWeekday && isNightTime) {
+    // Abends -> Ziel ist morgen, morgens -> Ziel ist heute
+    const targetDay = isEvening ? (day + 1) % 7 : day;
+    const targetIsSchoolDay = targetDay >= 1 && targetDay <= 5;
+
+    if ((isEvening || isMorning) && targetIsSchoolDay) {
         const valueStr = String(stundenPlanStart);
         const padded = statusText.padEnd(16, " ");
         const cutLength = Math.max(0, 16 - valueStr.length);
