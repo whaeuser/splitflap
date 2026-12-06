@@ -186,6 +186,54 @@ if (stundenPlanStart !== null && stundenPlanStart !== undefined && stundenPlanSt
     }
 }
 
+// ============================================================================
+// FARBEN (optional, ein-/abschaltbar)
+// ============================================================================
+// Einschalten:  global.set("splitColors", true)
+// Ausschalten:  global.set("splitColors", false)   (Standard: aus → alles weiß)
+//
+// Grundsatz: normale Werte bleiben weiß, nur Auffälliges bekommt Farbe.
+// Schwellwerte zentral hier anpassen.
+// ============================================================================
+const COLORS_ENABLED = global.get("splitColors") === true;
+
+const COLOR_RULES = {
+    // Netz: true = positiver splitNetz heißt Bezug, negativ Einspeisung
+    // (am Log geprüft 06.12.2026: abends +3k bei Solar < 150 W)
+    netzBezugPositiv: true,
+    solarMin: 100,           // W – darunter (z. B. nachts) bleibt Solar weiß
+    socRot: 20,              // %  – Batterie/Auto darunter rot
+    socOrange: 40,           // %  – darunter orange
+    preisGuenstig: 0.25,     // €/kWh – bis hier grün
+    preisTeuer: 0.40         // €/kWh – ab hier rot, dazwischen gelb
+};
+
+function socColor(value) {
+    const v = Number(value);
+    if (isNaN(v)) return null;
+    if (v < COLOR_RULES.socRot) return "rot";
+    if (v < COLOR_RULES.socOrange) return "orange";
+    return null; // normal: weiß
+}
+
+function preisColor(euro) {
+    const v = Number(euro);
+    if (isNaN(v) || v <= 0) return null;
+    if (v <= COLOR_RULES.preisGuenstig) return "gruen";
+    if (v >= COLOR_RULES.preisTeuer) return "rot";
+    return "gelb";
+}
+
+function netzColor(watt) {
+    const v = Number(watt);
+    if (isNaN(v) || Math.abs(v) < 1000) return null; // Zeile zeigt dann Verbrauch
+    const bezug = COLOR_RULES.netzBezugPositiv ? v > 0 : v < 0;
+    return bezug ? "orange" : "gruen";
+}
+
+const statusColor = splitCharging ? "gruen" : (splitConnected ? "hellblau" : null);
+const solarColor = Number(solar) >= COLOR_RULES.solarMin ? "gelb" : null;
+
 // Erstelle die JSON-Struktur
 if (showAlternative) {
     msg.payload = {
@@ -205,6 +253,19 @@ if (showAlternative) {
         line5: formatLine("Batterie 1", bat1Formatted),
         line6: formatLine("Batterie NOT", bat2Formatted)
     };
+}
+
+if (COLORS_ENABLED) {
+    msg.payload.color2 = statusColor;
+    msg.payload.color3 = netzColor(netz);
+    msg.payload.color4 = solarColor;
+    if (showAlternative) {
+        msg.payload.color5 = showChargePower ? "gruen" : socColor(carSoc);
+        msg.payload.color6 = preisColor(tarifGrid);
+    } else {
+        msg.payload.color5 = socColor(bat1);
+        msg.payload.color6 = socColor(bat2);
+    }
 }
 
 // DateTime-Steuerung zum Payload hinzufügen

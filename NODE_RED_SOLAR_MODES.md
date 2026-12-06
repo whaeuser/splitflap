@@ -69,6 +69,27 @@ msg.mode = 30;            // Zeitbasiert (30 Sek)
 - Keine automatischen Updates
 - Volle Kontrolle über alle 6 Zeilen
 
+## 🌈 Farben (optional)
+
+Standardmäßig aus – dann ist alles weiß wie bisher. Schalten per Global-Variable:
+```javascript
+global.set("splitColors", true);   // Farben an
+global.set("splitColors", false);  // Farben aus
+```
+
+Normale Werte bleiben weiß, nur Auffälliges wird eingefärbt:
+
+| Zeile | Farbe |
+|---|---|
+| Status | `Charging` grün, `Connected` hellblau |
+| Netz (nur ab ±1 kW) | Bezug orange, Einspeisung grün |
+| Solar | gelb ab 100 W |
+| Batterie 1 / NOT / Auto | unter 40 % orange, unter 20 % rot |
+| Laden | grün |
+| Preis | bis 25 ct grün, ab 40 ct rot, dazwischen gelb |
+
+Schwellwerte stehen in `COLOR_RULES` im Skript.
+
 ## 🔌 Node-RED Integration
 
 ### Beispiel Flow-Konfiguration
