@@ -338,6 +338,13 @@
     <script>
         const API_URL = window.location.origin;
 
+        // Optional API key: open admin once with ?key=SECRET, it is then
+        // remembered in localStorage and sent with every write request.
+        const urlKey = new URLSearchParams(window.location.search).get('key');
+        if (urlKey) localStorage.setItem('splitflapApiKey', urlKey);
+        const API_KEY = localStorage.getItem('splitflapApiKey') || '';
+        const authHeaders = (extra = {}) => API_KEY ? { ...extra, 'X-API-Key': API_KEY } : extra;
+
         // Update display
         async function updateDisplay() {
             const data = {
@@ -352,7 +359,7 @@
             try {
                 const response = await fetch(`${API_URL}/api/display`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify(data)
                 });
                 const result = await response.json();
@@ -365,7 +372,7 @@
         // Clear display
         async function clearDisplay() {
             try {
-                await fetch(`${API_URL}/api/clear`, { method: 'POST' });
+                await fetch(`${API_URL}/api/clear`, { method: 'POST', headers: authHeaders() });
             } catch (error) {
                 console.error('Failed to clear:', error);
             }
@@ -374,7 +381,7 @@
         // Start demo
         async function startDemo() {
             try {
-                await fetch(`${API_URL}/api/demo`, { method: 'POST' });
+                await fetch(`${API_URL}/api/demo`, { method: 'POST', headers: authHeaders() });
             } catch (error) {
                 console.error('Failed to start demo:', error);
             }
@@ -385,7 +392,7 @@
             try {
                 await fetch(`${API_URL}/api/datetime`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: authHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ enable: true })
                 });
             } catch (error) {
@@ -589,7 +596,7 @@
 
         function connectWebSocket() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const wsUrl = `${protocol}//${window.location.host}/ws`;
+            const wsUrl = `${protocol}//${window.location.host}/ws` + (API_KEY ? `?key=${encodeURIComponent(API_KEY)}` : '');
 
             ws = new WebSocket(wsUrl);
 

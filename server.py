@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 
 # Load environment variables from .env file
 load_dotenv()
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Depends, Header
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Depends, Header, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -439,10 +439,14 @@ async def verify_api_key(x_api_key: Optional[str] = Header(None)):
     return x_api_key
 
 # Rate limiting dependency
-async def check_rate_limit(request):
-    client_ip = request.client.host
+async def check_rate_limit(request: Request):
+    client_ip = request.client.host if request.client else "unknown"
     if not rate_limiter.check_rate_limit(client_ip):
         raise HTTPException(status_code=429, detail="Rate limit exceeded")
+
+# Applied to every state-changing endpoint. Read-only endpoints (status,
+# display, commands, health) stay open so the display browser keeps working.
+WRITE_DEPS = [Depends(verify_api_key), Depends(check_rate_limit)]
 
 # Routes
 @app.get("/")
@@ -450,8 +454,6 @@ async def root():
     """Serve main page"""
     if os.path.exists("index.html"):
         return FileResponse("index.html")
-    elif os.path.exists("flipboard.html"):
-        return FileResponse("flipboard.html")
     return {"message": "Split-Flap Display Server", "version": "2.0.0"}
 
 @app.get("/admin")
@@ -464,8 +466,8 @@ async def admin():
 @app.get("/flipboard")
 async def flipboard():
     """Serve legacy single-file version"""
-    if os.path.exists("flipboard.html"):
-        return FileResponse("flipboard.html")
+    if os.path.exists("legacy/flipboard.html"):
+        return FileResponse("legacy/flipboard.html")
     raise HTTPException(status_code=404, detail="Legacy version not found")
 
 @app.get("/docs-swagger")
@@ -526,7 +528,7 @@ async def health():
         "websocket_clients": len(manager.active_connections),
     }
 
-@app.post("/api/display", response_model=SuccessResponse)
+@app.post("/api/display", response_model=SuccessResponse, dependencies=WRITE_DEPS)
 async def set_display(data: dict):
     """Set display content"""
     lines = []
@@ -579,7 +581,7 @@ async def set_display(data: dict):
 
     return SuccessResponse(message="Display updated")
 
-@app.post("/api/clear", response_model=SuccessResponse)
+@app.post("/api/clear", response_model=SuccessResponse, dependencies=WRITE_DEPS)
 async def clear_display():
     """Clear all display lines"""
     app_state.update_display(["", "", "", "", "", ""])
@@ -594,7 +596,7 @@ async def clear_display():
 
     return SuccessResponse(message="Display cleared")
 
-@app.post("/api/demo", response_model=SuccessResponse)
+@app.post("/api/demo", response_model=SuccessResponse, dependencies=WRITE_DEPS)
 async def start_demo():
     """Start demo sequence"""
     app_state.datetime_mode = False
@@ -605,7 +607,7 @@ async def start_demo():
 
     return SuccessResponse(message="Demo started")
 
-@app.post("/api/datetime", response_model=SuccessResponse)
+@app.post("/api/datetime", response_model=SuccessResponse, dependencies=WRITE_DEPS)
 async def set_datetime_mode(mode: DateTimeMode):
     """Enable or disable datetime display mode"""
     app_state.datetime_mode = mode.enable
@@ -620,7 +622,7 @@ async def set_datetime_mode(mode: DateTimeMode):
     status = "enabled" if mode.enable else "disabled"
     return SuccessResponse(message=f"DateTime {status}")
 
-@app.post("/api/sound", response_model=SuccessResponse)
+@app.post("/api/sound", response_model=SuccessResponse, dependencies=WRITE_DEPS)
 async def set_sound_mode(mode: SoundMode):
     """Enable or disable click sound"""
     command = {"action": "setSound", "enabled": mode.enable}
@@ -629,6 +631,8 @@ async def set_sound_mode(mode: SoundMode):
 
     status = "enabled" if mode.enable else "disabled"
     return SuccessResponse(message=f"Sound {status}")
+
+WS_WRITE_ACTIONS = {"setDisplay", "clear", "demo", "datetime", "setSound"}
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
@@ -642,10 +646,18 @@ async def websocket_endpoint(websocket: WebSocket):
             "data": app_state.get_state()
         })
 
+        # Write actions over WebSocket need the API key too (as ?key=...
+        # on connect), otherwise /ws would bypass the REST protection.
+        ws_authorized = not API_KEY or websocket.query_params.get("key") == API_KEY
+
         # Listen for client messages
         while True:
             data = await websocket.receive_json()
             action = data.get("action")
+
+            if action in WS_WRITE_ACTIONS and not ws_authorized:
+                await websocket.send_json({"action": "error", "detail": "Invalid API key"})
+                continue
 
             if action == "ping":
                 # Heartbeat from the browser — feeds /api/health liveness
