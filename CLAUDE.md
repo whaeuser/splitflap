@@ -64,13 +64,20 @@ the server and hitting the endpoints with curl, or by loading the page in a brow
 | `js/modes.js` | Effects: scrolling, marquee, blink, wave, typewriter, countdown |
 | `js/plugins.js`, `plugins/` | Plugin manager; browser-side MQTT and scheduler plugins |
 
-`window.splitflapAPI` (v2) offers: `setLine`, `setDisplay`, `clear`, `demo`, `datetime`,
-`toggleSound`, `getCurrentDisplay`, `isAnimating`, `isDateTimeMode`, `isSoundEnabled`,
-`startScrolling`, `startMarquee`, `stopAllModes`.
+`window.splitflapAPI` (v2) offers: `setLine`, `setDisplay`, `setLineColor`, `getColors`,
+`getCurrentColors`, `clear`, `demo`, `datetime`, `toggleSound`, `getCurrentDisplay`,
+`isAnimating`, `isDateTimeMode`, `isSoundEnabled`, `startScrolling`, `startMarquee`,
+`stopAllModes`.
 
-**Not supported in v2** (only existed in `legacy/flipboard.html`): per-line colors
-(the server accepts `color1..6` / `colors` but the frontend ignores them — see
-`COLOR_EXAMPLES.md`, which describes v1 behavior), templates, the in-page scheduler API.
+**Per-line colors:** `color1`..`color6` or `colors: [...]` on every input path (REST, MQTT,
+WebSocket, URL params, postMessage). Names live in `config.colors` (`js/config.js`), hex
+values are accepted, unknown values fall back to white. Implemented as CSS variable
+`--line-color` on each `.display-line`, so a color change applies to the whole line at once.
+`setDisplay` resets lines without a color to white; `setLine` without a color keeps it;
+`clear` and datetime mode (line 1) reset to white. Examples: `COLOR_EXAMPLES.md`.
+
+**Not supported in v2** (only existed in `legacy/flipboard.html`): templates, the in-page
+scheduler API.
 
 ## Long-running stability (important)
 

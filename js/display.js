@@ -10,6 +10,7 @@ import { DisplayModes } from './modes.js';
 class SplitFlapDisplay {
     constructor() {
         this.currentTexts = ['', '', '', '', '', ''];
+        this.currentColors = [null, null, null, null, null, null];
         this.isAnimating = false;
         this.datetimeMode = false;
         this.datetimeInterval = null;
@@ -286,13 +287,37 @@ class SplitFlapDisplay {
     }
 
     /**
-     * Set all lines at once
+     * Set the color of a line (0-5). Accepts a color name or hex value;
+     * null/unknown resets to default white. Applies immediately to the
+     * whole line, including characters that do not flip.
      */
-    setDisplay(line1 = '', line2 = '', line3 = '', line4 = '', line5 = '', line6 = '') {
+    setLineColor(lineIndex, color) {
+        if (lineIndex < 0 || lineIndex > 5) return;
+        const resolved = config.resolveColor(color);
+        const line = document.getElementById(`line${lineIndex + 1}`);
+        if (resolved) {
+            line.style.setProperty('--line-color', resolved);
+        } else {
+            line.style.removeProperty('--line-color');
+        }
+        this.currentColors[lineIndex] = resolved ? color.trim().toLowerCase() : null;
+    }
+
+    /**
+     * Set all lines at once. `colors` is an optional array of 6 colors;
+     * lines without a color fall back to default white, since the whole
+     * display content is replaced.
+     */
+    setDisplay(line1 = '', line2 = '', line3 = '', line4 = '', line5 = '', line6 = '', colors = null) {
         if (this.isAnimating) return;
 
         audioSystem.init(); // Ensure audio works
         this.isAnimating = true;
+
+        for (let i = 0; i < 6; i++) {
+            if (i === 0 && this.datetimeMode) continue;
+            this.setLineColor(i, colors ? colors[i] : null);
+        }
 
         // Skip line 0 if datetime mode is active
         if (!this.datetimeMode) {
@@ -313,13 +338,15 @@ class SplitFlapDisplay {
     /**
      * Set a specific line
      */
-    setLine(lineIndex, text) {
+    setLine(lineIndex, text, color = undefined) {
         if (lineIndex >= 0 && lineIndex <= 5 && !this.isAnimating) {
             // Prevent overwriting line 0 if datetime mode is active
             if (lineIndex === 0 && this.datetimeMode) {
                 console.warn('Cannot overwrite line 0 while datetime mode is active');
                 return;
             }
+            // Without a color argument the line keeps its current color
+            if (color !== undefined) this.setLineColor(lineIndex, color);
             this.updateLine(lineIndex, text);
         }
     }
@@ -338,6 +365,7 @@ class SplitFlapDisplay {
         this.isAnimating = true;
 
         for (let i = 0; i < 6; i++) {
+            this.setLineColor(i, null);
             this.updateLine(i, '');
         }
 
@@ -366,12 +394,20 @@ class SplitFlapDisplay {
             ['LUFTHANSA', 'NACH BERLIN', 'LETZTER AUFRUF', 'GATE A2', 'SOFORT', ''],
             ['GUTEN FLUG', 'AUF WIEDERSEHEN', 'DANKE', 'SCHÖNEN TAG', '', '']
         ];
+        const demoColors = [
+            ['blau', 'hellblau', null, 'gruen', 'orange', 'gelb'],
+            ['blau', 'hellblau', 'gruen', 'orange', 'gruen', null],
+            ['blau', 'hellblau', 'rot', 'rot', 'orange', 'gelb'],
+            ['blau', 'hellblau', 'rot', 'orange', 'rot', null],
+            ['gruen', 'hellblau', 'violett', 'rosa', null, null]
+        ];
 
         let step = 0;
 
         const nextDemoStep = () => {
             if (step < demoSequence.length) {
                 const [line1, line2, line3, line4, line5, line6] = demoSequence[step];
+                demoColors[step].forEach((color, i) => this.setLineColor(i, color));
 
                 this.updateLine(0, line1, 0);
                 this.updateLine(1, line2, 200);
@@ -426,6 +462,7 @@ class SplitFlapDisplay {
         }
 
         this.datetimeMode = true;
+        this.setLineColor(0, null);
         console.log('DateTime mode enabled');
 
         // Update immediately
@@ -465,6 +502,10 @@ class SplitFlapDisplay {
     /**
      * Get current display state
      */
+    getCurrentColors() {
+        return [...this.currentColors];
+    }
+
     getCurrentDisplay() {
         return [...this.currentTexts];
     }

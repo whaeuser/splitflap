@@ -35,6 +35,20 @@ export class Config {
             maxQueueSize: 10        // Max queued animations
         };
 
+        // Named line colors (German names, as used by the API)
+        this.colors = {
+            blau: '#4A90E2',
+            hellblau: '#87CEEB',
+            rot: '#E74C3C',
+            gruen: '#2ECC71',
+            hellgruen: '#A8E6A1',
+            orange: '#FF8C42',
+            violett: '#9B59B6',
+            rosa: '#FFB6C1',
+            gelb: '#F1C40F',
+            weiss: '#FFFFFF'
+        };
+
         // Feature flags
         this.features = {
             animationQueue: true,
@@ -70,6 +84,18 @@ export class Config {
     setCustomCharacters(chars) {
         this.characterSets.custom = chars;
         this.activeCharacterSet = 'custom';
+    }
+
+    /**
+     * Resolve a color name ('gruen', case-insensitive) or hex value ('#2ECC71')
+     * to a CSS color. Returns null for empty/unknown values (= default white).
+     */
+    resolveColor(color) {
+        if (!color || typeof color !== 'string') return null;
+        const value = color.trim().toLowerCase();
+        if (this.colors[value]) return this.colors[value];
+        if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(value)) return value;
+        return null;
     }
 
     /**

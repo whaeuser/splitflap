@@ -7,6 +7,16 @@ import { display } from './display.js';
 import { audioSystem } from './audio.js';
 import { config } from './config.js';
 
+/**
+ * Extract per-line colors from a command/params object. Accepts either
+ * `colors: [...]` or `color1`..`color6`. Returns null if none are given.
+ */
+function extractColors(data, get = (key) => data[key]) {
+    if (Array.isArray(get('colors'))) return get('colors').slice(0, 6);
+    const colors = [1, 2, 3, 4, 5, 6].map(i => get(`color${i}`) || null);
+    return colors.some(Boolean) ? colors : null;
+}
+
 class API {
     constructor() {
         this.pollingInterval = 500; // ms
@@ -60,8 +70,10 @@ class API {
             const line5 = params.get('line5') || '';
             const line6 = params.get('line6') || '';
 
+            const colors = extractColors(params, (key) => params.get(key));
+
             setTimeout(() => {
-                display.setDisplay(line1, line2, line3, line4, line5, line6);
+                display.setDisplay(line1, line2, line3, line4, line5, line6, colors);
             }, 1000);
         } else if (params.has('demo')) {
             setTimeout(() => {
@@ -169,7 +181,8 @@ class API {
             console.log('Received setDisplay command:', data);
             display.setDisplay(
                 data.line1 || '', data.line2 || '', data.line3 || '',
-                data.line4 || '', data.line5 || '', data.line6 || ''
+                data.line4 || '', data.line5 || '', data.line6 || '',
+                extractColors(data)
             );
         } else if (data.action === 'clear') {
             console.log('Received clear command');
@@ -240,11 +253,15 @@ class API {
                 case 'setDisplay':
                     display.setDisplay(
                         data.line1, data.line2, data.line3,
-                        data.line4, data.line5, data.line6
+                        data.line4, data.line5, data.line6,
+                        extractColors(data)
                     );
                     break;
                 case 'setLine':
-                    display.setLine(data.lineIndex, data.text);
+                    display.setLine(data.lineIndex, data.text, data.color);
+                    break;
+                case 'setLineColor':
+                    display.setLineColor(data.lineIndex, data.color);
                     break;
                 case 'clear':
                     display.clear();
@@ -295,15 +312,26 @@ class API {
      */
     setupJavaScriptAPI() {
         window.splitflapAPI = {
-            // Set text on a specific line (0-5)
-            setLine: (lineIndex, text) => {
-                display.setLine(lineIndex, text);
+            // Set text on a specific line (0-5), optionally with a color
+            setLine: (lineIndex, text, color) => {
+                display.setLine(lineIndex, text, color);
             },
 
-            // Set all lines at once
-            setDisplay: (line1 = '', line2 = '', line3 = '', line4 = '', line5 = '', line6 = '') => {
-                display.setDisplay(line1, line2, line3, line4, line5, line6);
+            // Set all lines at once; optional 6 colors as further arguments
+            setDisplay: (line1 = '', line2 = '', line3 = '', line4 = '', line5 = '', line6 = '', ...colors) => {
+                display.setDisplay(line1, line2, line3, line4, line5, line6, colors.length ? colors : null);
             },
+
+            // Change the color of a line (0-5) without changing its text
+            setLineColor: (lineIndex, color) => {
+                display.setLineColor(lineIndex, color);
+            },
+
+            // Available color names
+            getColors: () => Object.keys(config.colors),
+
+            // Current color per line (null = default white)
+            getCurrentColors: () => display.getCurrentColors(),
 
             // Clear all lines
             clear: () => {

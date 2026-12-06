@@ -15,6 +15,10 @@ Split-Flap Display now supports per-line color control! You can set different co
 - `gelb` - Yellow (#F1C40F)
 - `weiss` - White (#FFFFFF) - Default color
 
+Hex values (`#RGB` / `#RRGGBB`) work as well. Names are case-insensitive.
+`setDisplay` replaces all colors (lines without a color become white);
+`setLine` without a color keeps the line's current color.
+
 ## HTTP API Examples
 
 ### Individual Line Format

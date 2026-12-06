@@ -113,6 +113,7 @@ class SuccessResponse(BaseModel):
 
 class DisplayState(BaseModel):
     lines: List[str]
+    colors: List[Optional[str]] = [None] * 6
     datetime_mode: bool
     timestamp: float
 
@@ -179,6 +180,7 @@ class AppState:
         # browser must not come back to hours of stale replayed commands
         self.command_queue = deque(maxlen=50)
         self.current_display = ["", "", "", "", "", ""]
+        self.current_colors = [None] * 6
         self.datetime_mode = False
         self.server_started = time.time()
         self.last_poll = None
@@ -202,12 +204,15 @@ class AppState:
             return self.command_queue.popleft()
         return {"action": "none"}
 
-    def update_display(self, lines: List[str]):
+    def update_display(self, lines: List[str], colors: Optional[List[Optional[str]]] = None):
         self.current_display = lines[:6] + [""] * (6 - len(lines))
+        colors = list(colors or [])[:6]
+        self.current_colors = [c or None for c in colors] + [None] * (6 - len(colors))
 
     def get_state(self) -> dict:
         return {
             "lines": self.current_display,
+            "colors": self.current_colors,
             "datetime_mode": self.datetime_mode,
             "timestamp": time.time()
         }
@@ -335,7 +340,7 @@ class MQTTManager:
 
     async def _update_display(self, lines, colors=None):
         """Update display and broadcast"""
-        app_state.update_display(lines)
+        app_state.update_display(lines, colors)
         app_state.datetime_mode = False
 
         command = {"action": "setDisplay"}
@@ -593,7 +598,7 @@ async def set_display(data: dict):
         raise HTTPException(status_code=400, detail="Invalid display data")
 
     # Update state
-    app_state.update_display(lines)
+    app_state.update_display(lines, colors)
     app_state.datetime_mode = False
 
     # Queue command for polling clients
@@ -700,7 +705,9 @@ async def websocket_endpoint(websocket: WebSocket):
                 for i in range(1, 7):
                     lines.append(data.get(f"line{i}", ""))
                     colors.append(data.get(f"color{i}", None))
-                app_state.update_display(lines)
+                if isinstance(data.get("colors"), list):
+                    colors = data["colors"][:6]
+                app_state.update_display(lines, colors)
                 app_state.datetime_mode = False
 
                 # Broadcast to all clients (including color data)

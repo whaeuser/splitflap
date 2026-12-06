@@ -69,7 +69,8 @@ body {
     justify-content: center;
     font-size: 7vw;
     font-weight: bold;
-    color: #fff;
+    /* Per-line color, set by SplitFlapDisplay.setLineColor() */
+    color: var(--line-color, #fff);
     text-align: center;
     line-height: 8.25vw;
     overflow: hidden;
