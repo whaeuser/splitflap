@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs Firefox in kiosk mode on the split-flap display and ends when the
 # browser is gone or frozen, so that systemd starts a fresh one.
-# Used by splitflap-anzeige.service; control it with the `anzeige` command.
+# Used by splitflap-anzeige.service; control it with the `splitflap` command.
 URL="${1:-http://localhost:8001/}"
 HEALTH="${URL%/}/api/health"
 PROFILE="$HOME/.local/share/splitflap-firefox"   # own profile: no restore prompts, normal Firefox stays usable

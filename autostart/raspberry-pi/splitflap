@@ -1,5 +1,5 @@
 #!/bin/bash
-# anzeige [neu|aus|status|log]   Splitflap display on the Pi's screen
+# splitflap [neu|aus|status|log]   Splitflap display on the Pi's screen
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 s=splitflap-anzeige.service
 status() {
@@ -15,5 +15,5 @@ case "${1:-status}" in
     aus) systemctl --user stop $s && echo "Anzeige ist aus" ;;
     status) status ;;
     log) journalctl --user -u $s -n 30 --no-pager ;;
-    *) echo "anzeige neu | aus | status | log"; exit 2 ;;
+    *) echo "splitflap neu | aus | status | log"; exit 2 ;;
 esac

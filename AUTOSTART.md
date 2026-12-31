@@ -161,10 +161,10 @@ sudo systemctl disable splitflap
 desktop, comes back after a crash or freeze and keeps the screen on.
 
 ```bash
-anzeige neu      # start or restart
-anzeige aus      # stop
-anzeige status
-anzeige log
+splitflap neu      # start or restart
+splitflap aus      # stop
+splitflap status
+splitflap log
 ```
 
 ### Uninstallation
