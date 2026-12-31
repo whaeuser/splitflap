@@ -151,3 +151,16 @@ if (document.readyState === 'loading') {
 } else {
     init();
 }
+
+// Show the mouse pointer only for 3 s after it really moved. Browsers also fire
+// mousemove when only the page below the pointer changes, hence the comparison.
+let pointerTimer, pointerAt;
+document.addEventListener('mousemove', (e) => {
+    const at = `${e.screenX},${e.screenY}`;
+    const moved = pointerAt !== undefined && at !== pointerAt;
+    pointerAt = at;
+    if (!moved) return;
+    document.documentElement.classList.add('mouse-active');
+    clearTimeout(pointerTimer);
+    pointerTimer = setTimeout(() => document.documentElement.classList.remove('mouse-active'), 3000);
+});

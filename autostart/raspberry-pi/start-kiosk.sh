@@ -22,6 +22,9 @@ for _ in $(seq 1 60); do
     sleep 1
 done
 
+# Park the mouse pointer in the bottom right corner, where the arrow points off screen
+xdotool mousemove 99999 99999 2>/dev/null
+
 firefox --no-remote --profile "$PROFILE" --kiosk "$URL" &
 pid=$!
 trap 'kill $pid 2>/dev/null; wait $pid; exit 0' TERM INT

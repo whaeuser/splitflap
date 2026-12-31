@@ -277,3 +277,8 @@ button:hover {
     0% { opacity: 1; transform: scale(1); }
     100% { opacity: 0; transform: scale(1.1); }
 }
+
+/* Wall display: no mouse pointer unless the mouse was just moved (js/main.js) */
+html:not(.mouse-active), html:not(.mouse-active) * {
+    cursor: none !important;
+}
