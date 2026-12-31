@@ -14,7 +14,11 @@ user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("datareporting.policy.dataSubmissionEnabled", false);
 user_pref("browser.translations.automaticallyPopup", false);
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 P
+# No mouse pointer on top of the display (only in this profile)
+mkdir -p "$PROFILE/chrome"
+echo '*, *::before, *::after { cursor: none !important; }' > "$PROFILE/chrome/userContent.css"
 
 # At boot the desktop or the server may not be ready yet
 for _ in $(seq 1 60); do
