@@ -23,7 +23,9 @@ for _ in $(seq 1 60); do
 done
 
 # Park the mouse pointer in the bottom right corner, where the arrow points off screen
-xdotool mousemove 99999 99999 2>/dev/null
+if read -r w h < <(xdotool getdisplaygeometry 2>/dev/null); then
+    xdotool mousemove $((w - 1)) $((h - 1))
+fi
 
 firefox --no-remote --profile "$PROFILE" --kiosk "$URL" &
 pid=$!
