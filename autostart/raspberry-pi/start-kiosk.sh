@@ -1,21 +1,46 @@
 #!/bin/bash
-# Start Firefox in kiosk mode (fullscreen, no browser UI) showing the
-# split-flap display. Intended as a desktop autostart entry, e.g.
-# ~/.config/autostart/splitflap-kiosk.desktop with
-#   Exec=/path/to/splitflap/autostart/raspberry-pi/start-kiosk.sh
-
+# Runs Firefox in kiosk mode on the split-flap display and ends when the
+# browser is gone or frozen, so that systemd starts a fresh one.
+# Used by splitflap-anzeige.service; control it with the `anzeige` command.
 URL="${1:-http://localhost:8001/}"
+HEALTH="${URL%/}/api/health"
+PROFILE="$HOME/.local/share/splitflap-firefox"   # own profile: no restore prompts, normal Firefox stays usable
 
-# Keep the screen awake 24/7
-xset s off -dpms 2>/dev/null || true
+mkdir -p "$PROFILE"
+cat > "$PROFILE/user.js" <<'P'
+user_pref("browser.sessionstore.resume_from_crash", false);
+user_pref("toolkit.startup.max_resumed_crashes", -1);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("browser.translations.automaticallyPopup", false);
+P
 
-# Wait until the splitflap server is reachable (up to 60s) — at boot the
-# desktop session may come up before the systemd service is ready
+# At boot the desktop or the server may not be ready yet
 for _ in $(seq 1 60); do
-    if curl -fsS -o /dev/null "$URL"; then
-        break
-    fi
+    xset q >/dev/null 2>&1 && curl -fsS -m 3 -o /dev/null "$URL" && break
     sleep 1
 done
 
-exec firefox --kiosk "$URL"
+firefox --no-remote --profile "$PROFILE" --kiosk "$URL" &
+pid=$!
+trap 'kill $pid 2>/dev/null; wait $pid; exit 0' TERM INT
+
+dead=0
+sleep 45 & wait $!
+while kill -0 $pid 2>/dev/null; do
+    xset s off -dpms 2>/dev/null   # something on the desktop switches it back on
+    # Only count when the server itself answers: a server restart is no reason to restart the browser
+    case "$(curl -fsS -m 5 "$HEALTH" 2>/dev/null)" in
+        *'"browser_alive":true'*) dead=0 ;;
+        *'"browser_alive":false'*) dead=$((dead + 1)) ;;
+    esac
+    if [ $dead -ge 4 ]; then
+        echo "Browser meldet sich nicht mehr, Neustart"
+        kill $pid; sleep 5; kill -9 $pid 2>/dev/null
+        exit 1
+    fi
+    sleep 15 & wait $!
+done
+echo "Firefox wurde beendet"
+exit 1

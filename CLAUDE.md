@@ -97,7 +97,9 @@ service and waits until `/api/status` → `build.commit` equals the local commit
 browser is connected again. `build` (commit, date, dirty, started_at) is read once at server
 start, so it always reflects the code the running process loaded.
 
-- `autostart/raspberry-pi/`: systemd unit for the server + `start-kiosk.sh` (Firefox kiosk on `/`)
+- `autostart/raspberry-pi/`: systemd unit for the server; the display on the Pi's screen is the user service
+  `splitflap-anzeige` (`start-kiosk.sh`: Firefox kiosk on `/`, restarts itself when the browser is gone or frozen).
+  Control it with `ssh pi5 anzeige neu|aus|status|log`; set up with `install-anzeige.sh`
 - `autostart/macos/`: launchd plist
 - `Dockerfile` / `docker-compose.yml`
 - Details: `AUTOSTART.md`, MQTT: `MQTT.md`, Node-RED solar modes: `NODE_RED_SOLAR_MODES.md`

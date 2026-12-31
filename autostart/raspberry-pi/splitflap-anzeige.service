@@ -1,0 +1,12 @@
+# User service: ~/.config/systemd/user/splitflap-anzeige.service
+# Started by the desktop session (splitflap-kiosk.desktop), because it needs the screen.
+[Unit]
+Description=Splitflap-Anzeige (Firefox im Vollbild)
+StartLimitIntervalSec=0
+
+[Service]
+Environment=DISPLAY=:0 XAUTHORITY=%h/.Xauthority
+ExecStart=%h/Entwicklung/splitflap/autostart/raspberry-pi/start-kiosk.sh
+Restart=always
+RestartSec=5
+TimeoutStopSec=20

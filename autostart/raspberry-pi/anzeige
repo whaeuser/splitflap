@@ -1,0 +1,19 @@
+#!/bin/bash
+# anzeige [neu|aus|status|log]   Splitflap display on the Pi's screen
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+s=splitflap-anzeige.service
+status() {
+    echo "Fenster: $(systemctl --user is-active $s)"
+    case "$(curl -fsS -m 5 localhost:8001/api/health 2>/dev/null)" in
+        *'"browser_alive":true'*) echo "Anzeige: läuft" ;;
+        *'"browser_alive":false'*) echo "Anzeige: kein Browser verbunden" ;;
+        *) echo "Anzeige: Server antwortet nicht (sudo systemctl restart splitflap)" ;;
+    esac
+}
+case "${1:-status}" in
+    neu|an) systemctl --user restart $s && echo "Startet, einen Moment …" && sleep 15 && status ;;
+    aus) systemctl --user stop $s && echo "Anzeige ist aus" ;;
+    status) status ;;
+    log) journalctl --user -u $s -n 30 --no-pager ;;
+    *) echo "anzeige neu | aus | status | log"; exit 2 ;;
+esac

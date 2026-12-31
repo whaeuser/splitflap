@@ -155,6 +155,18 @@ sudo journalctl -u splitflap -n 50
 sudo systemctl disable splitflap
 ```
 
+### Display on the Pi's screen (kiosk)
+
+`autostart/raspberry-pi/install-anzeige.sh` sets up Firefox in full screen as a user service. It starts with the
+desktop, comes back after a crash or freeze and keeps the screen on.
+
+```bash
+anzeige neu      # start or restart
+anzeige aus      # stop
+anzeige status
+anzeige log
+```
+
 ### Uninstallation
 
 ```bash

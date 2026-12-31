@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Splitflap Kiosk
+Comment=Starts splitflap-anzeige.service (Firefox in kiosk mode)
+Exec=systemctl --user restart splitflap-anzeige.service
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
