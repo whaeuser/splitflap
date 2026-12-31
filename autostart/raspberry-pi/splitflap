@@ -11,7 +11,9 @@ status() {
     esac
 }
 case "${1:-status}" in
-    neu|an) systemctl --user restart $s && echo "Startet, einen Moment …" && sleep 15 && status ;;
+    neu|an)
+        curl -fsS -m 5 -o /dev/null localhost:8001/api/health 2>/dev/null || { echo "Server antwortet nicht, startet neu"; sudo -n systemctl restart splitflap; sleep 5; }
+        systemctl --user restart $s && echo "Startet, einen Moment …" && sleep 15 && status ;;
     aus) systemctl --user stop $s && echo "Anzeige ist aus" ;;
     status) status ;;
     log) journalctl --user -u $s -n 30 --no-pager ;;
