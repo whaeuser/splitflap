@@ -47,6 +47,20 @@ global.set("displayMode", "alternativ"); // Setzt Alternativ-Modus
 global.set("displayMode", 60);         // Wechselt alle 60 Sekunden
 ```
 
+### Aus Stellwerk (MQTT)
+Im Node-RED-Tab „Splitflap“, Abschnitt „Bedienung aus Stellwerk“ (Kacheln: Heizraum → Splitflap):
+
+| Topic | Inhalt |
+|---|---|
+| `haus/splitflap/ansicht/set` | `normal`, `alternativ`, `manuell` oder Sekunden für den Wechsel |
+| `haus/splitflap/farben/set` | `1` oder `0` |
+| `haus/splitflap/ansicht`, `haus/splitflap/farben` | Stand, gespeichert (retained); gilt auch nach einem Neustart von Node-RED |
+
+In `manuell` sperrt der Tab seine automatischen Nachrichten, eigene Texte bleiben stehen.
+
+Neue Ansicht: in „Stand Ansicht“ und „Solar“ in Node-RED ergänzen, dann in Stellwerk `points.toml`
+(`splitflap.ansicht`: `value_map`, `command_map`) und als Taste im Dashboard.
+
 ### Via Message Property
 ```javascript
 msg.mode = "manuell";     // Manuell-Modus
