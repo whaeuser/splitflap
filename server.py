@@ -341,7 +341,6 @@ class MQTTManager:
     async def _update_display(self, lines, colors=None):
         """Update display and broadcast"""
         app_state.update_display(lines, colors)
-        app_state.datetime_mode = False
 
         command = {"action": "setDisplay"}
         for i, line in enumerate(lines):
@@ -599,7 +598,6 @@ async def set_display(data: dict):
 
     # Update state
     app_state.update_display(lines, colors)
-    app_state.datetime_mode = False
 
     # Queue command for polling clients
     command = {"action": "setDisplay"}
@@ -681,6 +679,10 @@ async def websocket_endpoint(websocket: WebSocket):
             "action": "state",
             "data": app_state.get_state()
         })
+        # A freshly started browser does not know about the clock yet. (Display
+        # updates do not end clock mode, the browser keeps it in line 1.)
+        if app_state.datetime_mode:
+            await websocket.send_json({"action": "datetime", "enable": True})
 
         # Write actions over WebSocket need the API key too (as ?key=...
         # on connect), otherwise /ws would bypass the REST protection.
@@ -708,7 +710,6 @@ async def websocket_endpoint(websocket: WebSocket):
                 if isinstance(data.get("colors"), list):
                     colors = data["colors"][:6]
                 app_state.update_display(lines, colors)
-                app_state.datetime_mode = False
 
                 # Broadcast to all clients (including color data)
                 await manager.broadcast(data)
